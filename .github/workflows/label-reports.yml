@@ -1,0 +1,28 @@
+name: Label bug reports
+# Reads the Version and Tags lines the game writes and turns them into labels, so nobody has to sort by hand.
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  issues: write
+jobs:
+  label:
+    if: contains(github.event.issue.body, '**Tags:**')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.issue.body || "";
+            const line = (k) => (body.match(new RegExp("\\*\\*" + k + ":\\*\\*[ \\t]*([^\\r\\n]*)")) || [])[1] || "";
+            const known = ["crash","saves","stuck","quests","battle","numyns","gear","world","fishing","graphics","sound","controls","interface","performance","co-op","updates"];
+            const labels = ["bug", ...line("Tags").split(",").map(s => s.trim().toLowerCase()).filter(t => known.includes(t))];
+            const ver = line("Version").trim().replace(/^v/i, "");
+            const repo = context.repo;
+            if (/^\d{1,2}\.\d{1,2}\.\d{1,3}$/.test(ver)) {
+              const name = "v" + ver;
+              try { await github.rest.issues.getLabel({ ...repo, name }); }
+              catch { await github.rest.issues.createLabel({ ...repo, name, color: "1d76db", description: "Reported on " + name }); }
+              labels.push(name);
+            }
+            await github.rest.issues.addLabels({ ...repo, issue_number: context.issue.number, labels });
